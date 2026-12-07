@@ -1,0 +1,67 @@
+{
+  "manifest_version": 3,
+  "name": "Night Camp Helper (เช็กลิสต์ล่าบอส)",
+  "version": "0.8.2",
+  "description": "เช็กลิสต์ล่าบอสส่วนตัว อ่านหน้าจออย่างเดียว ไม่ส่งคำขอ ไม่กดแทน",
+  "permissions": [
+    "storage",
+    "sidePanel",
+    "alarms",
+    "notifications",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://play.nightcamp.app/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "action": {
+    "default_title": "Night Camp Helper",
+    "default_icon": {
+      "128": "icon.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://play.nightcamp.app/*"
+      ],
+      "js": [
+        "nc_state.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://play.nightcamp.app/*"
+      ],
+      "js": [
+        "ws_hook.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://play.nightcamp.app/*"
+      ],
+      "js": [
+        "content.js",
+        "probe.js",
+        "farm.js",
+        "icons.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "icons": {
+    "128": "icon.png"
+  }
+}

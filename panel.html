@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font:13px system-ui,"Noto Sans Thai",sans-serif;margin:0;background:#14161c;color:#e8e8ee}
+header{position:sticky;top:0;background:#1d2029;padding:8px 10px;border-bottom:1px solid #2c303c;z-index:2}
+#reg,#flt,#round,#prog,.rd{display:none!important}#fresh{flex-wrap:wrap;font-size:17px;font-weight:800;padding:10px 12px;border-radius:8px;background:#14532d;color:#fff;border:2px solid #22c55e;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}#fresh span+span{font-size:12px;font-weight:500;opacity:.85}#fresh.due{background:#b91c1c;border-color:#fecaca;color:#fff;animation:fl 1s infinite alternate}@keyframes fl{from{opacity:.6}to{opacity:1}}#next{font-weight:700;color:#ffd166;margin-bottom:6px}
+#next small{display:block;color:#aab;font-weight:400}
+input,select,button{font:inherit;background:#252936;color:inherit;border:1px solid #363b4b;border-radius:6px;padding:4px 6px}
+button{cursor:pointer}.row{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
+.card{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #22252f}
+.card.lv1{border-left:5px solid #3fb950}.card.lv2{border-left:5px solid #e3b341}.card.lv3{border-left:5px solid #f85149}.lvt{font-size:11px;font-weight:700;padding:1px 7px;border-radius:8px;color:#111}.lvt.lv1{background:#3fb950}.lvt.lv2{background:#e3b341}.lvt.lv3{background:#f85149;color:#fff}.card.done{opacity:.45}.card.sel{background:#3b3512;border-left:6px solid #ffd166;box-shadow:inset 0 0 0 2px #ffd166,0 0 14px #ffd16688;position:relative;padding-left:8px}.card.sel .t b,.card.sel .t>*:first-child{color:#ffe28a}.card.sel::before{content:'▶ จุดหมาย';position:absolute;top:0;right:10px;background:#ffd166;color:#111;font-size:10px;font-weight:800;padding:0 8px;border-radius:0 0 6px 6px}.card.sel.done{opacity:.8}
+.card .t{flex:1;cursor:pointer}.card .m{color:#9ab;font-size:12px}
+.star{cursor:pointer;font-size:16px;color:#555}.star.on{color:#ffd166}
+button.hunted{background:#1f5a3a;border-color:#2f8a58}.bd{font-size:11px;padding:1px 6px;border-radius:8px}.bd.on{background:#7a1f2b;color:#ffd}.bd.wait{background:#33384a;color:#cde}.bd.off{color:#789}
+.zh{padding:4px 10px;background:#1d2029;color:#ffd166;font-size:12px;font-weight:700;border-bottom:1px solid #2c303c}
+.rt{width:96%;margin-top:4px;font-size:12px}#stats div{padding:2px 0;font-size:12px}
+details{padding:6px 10px;color:#9ab}pre{white-space:pre-wrap;word-break:break-all;font-size:11px}
+
+.ig{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.it{position:relative;width:48px;height:48px;background:#232736;border:1px solid #363b4b;border-radius:6px;display:flex;align-items:center;justify-content:center;overflow:hidden}.it img{max-width:40px;max-height:40px}.it b{position:absolute;right:2px;bottom:0;font-size:11px;background:#000b;padding:0 3px;border-radius:4px;color:#fff}.it span{font-size:9px;color:#9ab;text-align:center;word-break:break-all;line-height:1}.it.up{animation:upf 1.6s}@keyframes upf{0%{background:#2f9d5a;transform:scale(1.18)}100%{background:#232736;transform:scale(1)}}
+#tabs{position:sticky;top:0;z-index:5;display:flex;background:#0f1117;border-bottom:2px solid #2c303c;height:38px}
+#tabs button{flex:1;border:0;border-radius:0;background:#0f1117;color:#9ab;font-weight:700;font-size:14px;padding:0}
+#tabs button.on{background:#252936;color:#ffd166;box-shadow:inset 0 -3px 0 #ffd166}
+header{top:38px!important}
+body[data-tab=boss] .tf{display:none!important}
+body[data-tab=farm] .tb{display:none!important}
+</style></head><body data-tab="boss">
+<div id="tabs"><button id="tBoss" class="on">🗡 ล่าบอส</button><button id="tFarm">📊 รายงานบอท</button><button id="tMode" style="flex:0 0 46px;font-size:16px"></button></div>
+<header class="tb">
+  <div id="fresh"></div>
+  <div style="font-size:11px;margin-bottom:4px"><span class="lvt lv1">&lt;80 ง่าย</span> <span class="lvt lv2">80–94 กลาง</span> <span class="lvt lv3">95+ ยาก</span></div>
+  <div id="next"></div>
+  <div class="row">
+    <input id="name" placeholder="ชื่อตัวละคร (ใช้ติ๊กอัตโนมัติ)" size="16">
+    <select id="reg"><option value="">ทุกภูมิภาค</option></select>
+    <select id="flt"><option value="">ทั้งหมด</option><option value="todo">ยังไม่ล่า</option><option value="fav">★ ที่ชอบ</option></select>
+    <input id="q" placeholder="🔍 ค้นหาชื่อบอส" size="14">
+    <button id="reset">ล้างติ๊ก</button>
+  </div>
+  <div class="row rd">รอบ(นาที) <input id="round" type="number" min="5" max="180" value="30" style="width:56px"> <span id="prog"></span></div>
+  <div class="row"><label><input type="checkbox" id="nt" checked> แจ้งเตือน ★ (เกิด/ใกล้เกิด)</label> <label><input type="checkbox" id="hl" checked> ไฮไลท์ในเกม</label></div>
+</header>
+<section id="farm" class="tf" style="padding:8px 10px;border-bottom:1px solid #2c303c;background:#181b23">
+  <div style="font-weight:800;color:#ffd166;margin-bottom:4px">📊 บันทึกการฟาม</div>
+  <div class="row"><button id="fStart">▶ เริ่มบันทึก</button><button id="fStop">■ หยุด + สรุป</button><button id="fReset">รีเซ็ต</button><button id="fCopy">คัดลอกสรุป</button></div>
+  <div id="fStat" style="font-size:12px;color:#9ab">ยังไม่ได้เริ่ม: กด "เริ่มบันทึก" ตอนบอทเริ่มฟาม</div>
+  <div id="fBody"></div>
+</section>
+<div id="list" class="tb"></div>
+<details class="tb"><summary>สถิติเวลาเกิด</summary><div id="stats">ยังไม่มีข้อมูล (สะสมเมื่อเปิดหน้าต่างแข่งล่าบอส)</div></details>
+<details class="tf"><summary>จับข้อมูลที่เกมส่งมา (WebSocket, อ่านอย่างเดียว)</summary><div class="row"><button id="wsBtn">จับข้อมูลเกม 20 วินาที</button><button id="wsCopy">คัดลอกผล</button></div><div id="wsInfo" style="font-size:12px;color:#9ab">กดตอนบอทกำลังฟาม รอ 20 วิ แล้วคัดลอกมาแปะในแชต (ดูก่อนแปะ: ผลอาจมีชื่อตัวละคร ไม่มีโทเคนล็อกอิน)</div><textarea id="wsOut" rows="6" style="width:96%;font-size:10px"></textarea></details>
+<details class="tf"><summary>สแกนหน้าเกม (ใช้ออกแบบแท็บฟาม)</summary><div class="row"><button id="probeBtn">สแกนหน้าเกม</button><button id="probeCopy">คัดลอกผล</button></div><div id="probeInfo" style="font-size:12px;color:#9ab">กดสแกนตอนอยู่หน้าเกมที่กำลังฟาม แล้วกดคัดลอกผลไปแปะในแชต</div><textarea id="probeOut" rows="6" style="width:96%;font-size:10px"></textarea></details>
+<details class="tb"><summary>โหมดตรวจสอบ (หน้าเกมอ่านได้ไหม)</summary><div id="diag">ยังไม่มีข้อมูลจากหน้าเกม</div><pre id="sample"></pre></details>
+<script src="tabs.js"></script><script src="bosses.js"></script><script src="tick_rule.js"></script><script src="panel.js"></script>
+</body></html>

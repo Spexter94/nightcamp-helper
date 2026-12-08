@@ -1,6 +1,7 @@
 const $ = s => document.querySelector(s);
 let S = { h: {}, f: {}, live: {}, routes: {}, hist: {}, hosts: {}, name: '', round: 30, scan: null }, sel = '';
 const save = o => chrome.storage.local.set(o);
+const esc = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 const left = k => Math.max(0, TickRule.expiry(S, k) - Date.now());
 const dbase = m => (m || '').split(/\s*[·›]\s*/)[0].replace(/ชั้น\s*\S+/g, '').replace(/\s*B\d+\b/g, '').trim();
 // ทางเข้าดันเจี้ยน อ้างอิงจากหน้า "แผนที่" ของวิกิ (หัวข้อ "แผนที่ที่เชื่อมกัน") — ชื่อภูมิภาคใช้ตามแท็บในเกม
@@ -45,6 +46,12 @@ function merged() {
 // โซน 1 = ปกติ (ยังไม่ล่า): ไม่นับดาว เรียงตามเวลา (กำลังเกิด→ยังไม่เกิด→ไม่มีข้อมูล)
 // โซน 2 = ล่าแล้ว: อยู่ล่างสุดเสมอ
 const SOON = 300;
+const UNKNOWN_ELEMENT = 'unknown';
+const announcementClock = new Intl.DateTimeFormat('th-TH', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+function announcementLine(a) {
+  return a ? '<div class="m">📢 ' + esc(announcementClock.format(a.t) + ' ' +
+    [a.spot, a.full || a.map].filter(Boolean).join(' · ')) + '</div>' : '';
+}
 const zone = b => {
   if (done(b.k)) return 2;
   const v = b.live;
@@ -76,20 +83,37 @@ function render() {
   if (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('rt')) return; // กำลังพิมพ์เส้นทาง
   const reg = $('#reg').value, f = $('#flt').value, all = merged();
   [...new Set(all.map(b => b.reg))].forEach(r => { if (![...$('#reg').options].some(o => o.value === r)) $('#reg').insertAdjacentHTML('beforeend', `<option>${r}</option>`); });
+  const elementSelect = $('#el'), elements = new Set(all.map(b => b.el || UNKNOWN_ELEMENT));
+  for (const option of [...elementSelect.options].slice(1)) {
+    if (!elements.delete(option.value)) option.remove();
+  }
+  for (const element of elements) {
+    elementSelect.add(new Option(element === UNKNOWN_ELEMENT ? 'ไม่ทราบธาตุ' : element, element));
+  }
+  elementSelect.value = S.elFlt || '';
+  if (elementSelect.selectedIndex < 0) elementSelect.value = '';
+  const el = elementSelect.value;
   const names = all.map(b => b.n);
   if (names.length !== (S.bossNames || []).length) { S.bossNames = names; save({ bossNames: names }); }
   const q = (($('#q') || {}).value || '').trim().toLowerCase();
-  const L = all.filter(b => (!reg || b.reg === reg) && (f !== 'todo' || !done(b.k)) && (f !== 'fav' || S.f[b.k]) && (!q || b.n.toLowerCase().includes(q))).sort(cmp);
+  const L = all.filter(b => (!reg || b.reg === reg) && (!el || (b.el || UNKNOWN_ELEMENT) === el) && (f !== 'todo' || !done(b.k)) && (f !== 'fav' || S.f[b.k]) && (!q || b.n.toLowerCase().includes(q))).sort(cmp);
+  const now = Date.now(), announcementFor = b => Announcements.latest(S.ann, b.n, now);
   let lz = -1;
   $('#list').innerHTML = L.map(b => (zone(b) !== lz ? (lz = zone(b), `<div class="zh">${ZN[lz]}</div>`) : '') + `<div class="card ${done(b.k) ? 'done' : ''} ${sel === b.k ? 'sel' : ''} ${tier(b.lv).c}" data-k="${b.k}">
     <span class="star ${S.f[b.k] ? 'on' : ''}" data-s="1">★</span>
     <div class="t"><b>${b.n}</b> <span class="lvt ${tier(b.lv).c}">Lv${b.lv || '?'} · ${tier(b.lv).t}</span> <span class="m">${b.el || ''}</span>
-      <div>${badge(b)}</div><div class="m">${b.reg === 'ดันเจี้ยน' ? 'ดันเจี้ยน' : b.reg} › ${b.map || '—'}</div>${b.reg === 'ดันเจี้ยน' ? (hostOf(b) ? `<div class="m">🚪 ทางเข้า: ${hostOf(b).reg} › ${hostOf(b).map}${hostOf(b).note ? ' · ' + hostOf(b).note : ''}</div>` : '<div class="m">🚪 ทางเข้า: ยังไม่ระบุ</div>') + (sel === b.k ? `<input class="rt" data-hb="${encodeURIComponent(dbase(b.map))}" placeholder="ทางเข้า: ภูมิภาค > แมพ (เช่น ป่ากองไฟ > เนินสุสานโบสถ์ร้าง)" value="${hostOf(b) ? (hostOf(b).reg + ' > ' + hostOf(b).map) : ''}">` : '') : ''}${sel === b.k ? `<input class="rt" data-r="${encodeURIComponent(b.map || '')}" placeholder="เส้นทางไปแมพนี้ (จดเอง เช่น แท็บป่ากองไฟ > รายการที่ 3)" value="${((S.routes || {})[b.map] || '').replace(/"/g, '&quot;')}">` : ''}</div>
+      <div>${badge(b)}</div><div class="m">${esc(b.reg)} › ${esc(b.map || '—')}</div>${announcementLine(announcementFor(b))}${b.reg === 'ดันเจี้ยน' ? (hostOf(b) ? `<div class="m">🚪 ทางเข้า: ${hostOf(b).reg} › ${hostOf(b).map}${hostOf(b).note ? ' · ' + hostOf(b).note : ''}</div>` : '<div class="m">🚪 ทางเข้า: ยังไม่ระบุ</div>') + (sel === b.k ? `<input class="rt" data-hb="${encodeURIComponent(dbase(b.map))}" placeholder="ทางเข้า: ภูมิภาค > แมพ (เช่น ป่ากองไฟ > เนินสุสานโบสถ์ร้าง)" value="${hostOf(b) ? (hostOf(b).reg + ' > ' + hostOf(b).map) : ''}">` : '') : ''}${sel === b.k ? `<input class="rt" data-r="${encodeURIComponent(b.map || '')}" placeholder="เส้นทางไปแมพนี้ (จดเอง เช่น แท็บป่ากองไฟ > รายการที่ 3)" value="${((S.routes || {})[b.map] || '').replace(/"/g, '&quot;')}">` : ''}</div>
     <button data-d="1" class="${done(b.k) ? 'hunted' : ''}">${done(b.k) ? '✓ ล่าแล้ว (' + mm(left(b.k) / 1000) + ' น.)' : '☐ ยังไม่ล่า'}</button></div>`).join('');
   const nx = all.find(b => b.k === sel) || [...all].sort(cmp).find(b => !done(b.k));
-  const nh = nx ? hostOf(nx) : null;
-  $('#next').innerHTML = nx ? `จุดหมาย: ${nh ? nh.map + ' (ทางเข้า · ' + nh.reg + ')' : (nx.map || 'ไม่ระบุแมพ')}<small>${nh ? 'ดันเจี้ยน: ' + nx.map + '<br>' : ''}${nx.n} Lv${nx.lv || '?'} · ${nx.live ? (nx.live.active ? 'กำลังเกิด เหลือ ' + (nx.live.est == null ? '?' : mm(nx.live.est)) + ' น.' : 'ยังไม่เกิด') : ''} <button id="cp">คัดลอกชื่อแมพ</button>${(S.routes || {})[nx.map] ? '<br>เส้นทาง: ' + (S.routes[nx.map]) : ''}</small>` : 'ล่าครบทุกตัวแล้ว';
-  const cp = $('#cp'); if (cp) cp.onclick = () => navigator.clipboard.writeText(nh ? nh.map : nx.map);
+  const nh = nx ? hostOf(nx) : null, announced = nx && announcementFor(nx);
+  const map = announced?.map || (nh ? nh.map : nx?.map);
+  const parent = announced ? Announcements.parentMap(announced) : '';
+  const qualifier = announced ? parent : nh && ('ทางเข้า · ' + nh.reg);
+  const destination = esc(map || 'ไม่ระบุแมพ') + (qualifier ? ' (' + esc(qualifier) + ')' : '');
+  const note = announced ? 'ประกาศ ' + esc(announcementClock.format(announced.t)) +
+    (announced.spot ? ' · แถว' + esc(announced.spot) : '') + '<br>' : '';
+  $('#next').innerHTML = nx ? `จุดหมาย: ${destination}<small>${note}${nh && !announced ? 'ดันเจี้ยน: ' + esc(nx.map) + '<br>' : ''}${esc(nx.n)} Lv${esc(nx.lv || '?')} · ${nx.live ? (nx.live.active ? 'กำลังเกิด เหลือ ' + (nx.live.est == null ? '?' : mm(nx.live.est)) + ' น.' : 'ยังไม่เกิด') : ''} <button id="cp">คัดลอกชื่อแมพ</button>${(S.routes || {})[nx.map] ? '<br>เส้นทาง: ' + esc(S.routes[nx.map]) : ''}</small>` : 'ล่าครบทุกตัวแล้ว';
+  const cp = $('#cp'); if (cp) cp.onclick = () => navigator.clipboard.writeText(map || '');
   $('#prog').textContent = `ล่าแล้ว ${all.filter(b => done(b.k)).length}/${all.length}`;
   const s = S.scan, nl = Object.keys(S.live).length;
   $('#diag').innerHTML = !s ? 'ยังไม่มีข้อมูลจากหน้าเกม (รีเฟรชแท็บเกมหนึ่งครั้งหลังติดตั้ง แล้วเปิดหน้าแข่งล่าบอส)' :
@@ -113,13 +137,7 @@ $('#list').onclick = e => {
   const c = e.target.closest('.card'); if (!c) return; const k = c.dataset.k;
   if (e.target.dataset.s) { S.f[k] = S.f[k] ? 0 : 1; save({ f: S.f }); }
   else if (e.target.dataset.d) {
-    S.he = S.he || {}; S.hn = S.hn || {};
-    if (done(k)) { delete S.h[k]; delete S.he[k]; delete S.hn[k]; }
-    else {
-      const now = Date.now(), b = merged().find(x => x.k === k);
-      S.h[k] = now; S.he[k] = TickRule.newExpiry(now, S.live[k]); S.hn[k] = !b?.live?.active;
-    }
-    save({ h: S.h, he: S.he, hn: S.hn });
+    chrome.runtime.sendMessage({ type: 'toggleTick', key: k }, () => void chrome.runtime.lastError);
   }
   else { sel = sel === k ? '' : k; const b = merged().find(x => x.k === sel); save({ target: b ? mkTarget(b) : null }); }
   render();
@@ -133,10 +151,19 @@ $('#hl').onchange = e => save({ hlOn: e.target.checked });
 $('#name').onchange = e => save({ name: e.target.value.trim() });
 $('#round').onchange = e => { S.round = Math.max(5, +e.target.value || 30); save({ round: S.round }); render(); };
 $('#reg').onchange = $('#flt').onchange = render;
+$('#el').onchange = e => {
+  S.elFlt = e.target.value;
+  save({ elFlt: S.elFlt });
+  render();
+};
 $('#q').oninput = render;
-$('#reset').onclick = () => { if (confirm('ล้างติ๊ก "ล่าแล้ว" ทั้งหมด?')) { S.h = {}; S.he = {}; S.hn = {}; save({ h: {}, he: {}, hn: {} }); render(); } };
-chrome.storage.local.get(null, d => { Object.assign(S, d); $('#name').value = S.name || ''; $('#round').value = S.round || 30; $('#nt').checked = S.notifyOn !== false; $('#hl').checked = S.hlOn !== false; render(); });
-chrome.storage.onChanged.addListener(c => { for (const k in c) S[k] = c[k].newValue; render(); });
+$('#reset').onclick = () => {
+  if (confirm('ล้างติ๊ก "ล่าแล้ว" ทั้งหมด?')) {
+    chrome.runtime.sendMessage({ type: 'resetTicks' }, () => void chrome.runtime.lastError);
+  }
+};
+chrome.storage.local.get(null, d => { Object.assign(S, d); sel = S.target?.n || ''; $('#name').value = S.name || ''; $('#round').value = S.round || 30; $('#nt').checked = S.notifyOn !== false; $('#hl').checked = S.hlOn !== false; render(); });
+chrome.storage.onChanged.addListener(c => { for (const k in c) S[k] = c[k].newValue; if (c.target) sel = S.target?.n || ''; render(); });
 setInterval(render, 15000);
 
 // ===== ตัวนับ "ควรเปิดตารางบอสอัปเดต" =====
@@ -315,7 +342,6 @@ setInterval(freshTick, 1000); freshTick();
     };
     img.onerror = next; next();
   }
-  const esc = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   const isGearId = id => { const i = (META.info || {})[id], m = (META.mm || {})[id]; return !!(i && i.s && !(m && m.length)); };
   const gradeOfId = id => { let g = 0; Object.values((F && F.gearNew) || {}).forEach(v => { if (v[0] === id && (v[1] || 0) > g) g = v[1] || 0; }); return g; };
   const gearStyle = id => isGearId(id) ? ' style="' + gbg(gradeOfId(id)) + '"' : '';

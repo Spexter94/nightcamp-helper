@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Night Camp Helper (เช็กลิสต์ล่าบอส)",
-  "version": "0.8.2",
+  "version": "0.8.7",
   "description": "เช็กลิสต์ล่าบอสส่วนตัว อ่านหน้าจออย่างเดียว ไม่ส่งคำขอ ไม่กดแทน",
   "permissions": [
     "storage",
@@ -52,6 +52,7 @@
         "https://play.nightcamp.app/*"
       ],
       "js": [
+        "announcements.js",
         "content.js",
         "probe.js",
         "farm.js",

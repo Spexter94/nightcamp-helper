@@ -53,29 +53,64 @@
   const root = host.attachShadow({ mode: 'closed' });
   root.innerHTML = '<style>.b{position:fixed;border:3px solid #ff4d4d;border-radius:8px;box-shadow:0 0 0 2px #fff8,0 0 14px #ff4d4d;animation:p 1s infinite alternate;box-sizing:border-box}.b.r{border-color:#ffd166;box-shadow:0 0 0 2px #fff8,0 0 14px #ffd166}.l{position:fixed;font:700 12px system-ui;color:#111;background:#ffd166;padding:1px 6px;border-radius:6px}.l.m{background:#ff4d4d;color:#fff}@keyframes p{from{opacity:.55}to{opacity:1}}</style><div id="c"></div>';
   const layer = root.getElementById('c');
-  let target = null, hlOn = true, ann = {};
-  const loadT = () => chrome.storage.local.get(['target', 'hlOn', 'ann'], d => { target = d.target || null; hlOn = d.hlOn !== false; ann = d.ann || {}; draw(); });
+  let target = null, hlOn = true, ann = {}, annLoaded = false;
+  const loadT = () => chrome.storage.local.get(['target', 'hlOn', 'ann'], d => {
+    target = d.target || null; hlOn = d.hlOn !== false; ann = d.ann || {}; annLoaded = true; draw();
+  });
   loadT(); chrome.storage.onChanged.addListener(loadT);
   const norm = s => s.replace(/[\s ]+/g, ' ').trim();
   // เรียนรู้แมพจริงจากประกาศในแชท (อ่านข้อความที่แสดงอยู่เท่านั้น) แล้วจำไว้ แม้ข้อความจะหายไปแล้ว
   function parseAnn(text) {
-    const out = {};
+    const out = Object.create(null);
     for (const line of String(text || '').split('\n')) {
-      const t = norm(line); if (!t) continue;
-      const last = x => norm(String(x).split('·').pop());  // "A · B" -> B, "A" -> A
-      let m = t.match(/(?:มีข่าวว่า|มีคนเห็น)\s*(.+?)\s+(?:กำลังเดินอยู่แถว|แถว)[^()]*\(([^()]+)\)/);
-      if (!m) m = t.match(/บอส\s*(.+?)\s*\(Lv\s*\d+\)\s*จะเกิดที่\s*(.+?)\s*ทุกแชนแนล/);
-      if (m) m[2] = last(m[2]);
-      if (m) out[norm(m[1])] = norm(m[2]);
+      const t = norm(line);
+      const sighting = t.match(/(?:มีข่าวว่า|มีคนเห็น)\s*(.+?)\s+(?:กำลังเดิน\s*อยู่\s*แถว|แถว)\s*([^()]*)\(([^()]+)\)/);
+      const spawn = !sighting && t.match(/บอส\s*(.+?)\s*\(Lv\s*\d+\)\s*จะเกิดที่\s*(.+?)\s*ทุกแชนแนล/);
+      if (!sighting && !spawn) continue;
+
+      const [, name, location] = sighting || spawn;
+      const full = norm(sighting ? sighting[3] : location);
+      const spot = sighting ? norm(location) : '';
+      const map = norm(full.split('·').pop());
+      if (!map) continue;
+      const clock = t.match(/^(\d{1,2}:\d{2}(?::\d{2})?)(?!\d)/)?.[1];
+      out[norm(name)] = { map, full, spot, ...(clock && { clock }) };
     }
     return out;
   }
+
+  function announcementTime(clock, now) {
+    if (!clock) return now;
+    const [hours, minutes, seconds = 0] = clock.split(':').map(Number);
+    if (hours >= 24 || minutes >= 60 || seconds >= 60) return now;
+    const date = new Date(now);
+    date.setHours(hours, minutes, seconds, 0);
+    if (date.getTime() > now) date.setDate(date.getDate() - 1);
+    return date.getTime();
+  }
+
   function learn(text) {
-    const f = parseAnn(text); const ks = Object.keys(f); if (!ks.length) return;
-    if (!chrome.runtime || !chrome.runtime.id) return;
-    let ch = false; const now = Date.now();
-    for (const k of ks) { if (!ann[k] || ann[k].map !== f[k]) { ann[k] = { map: f[k], t: now }; ch = true; } else if (now - ann[k].t > 60000) { ann[k].t = now; ch = true; } }
-    if (ch) { for (const k of Object.keys(ann)) if (now - ann[k].t > 3600000) delete ann[k]; try { chrome.storage.local.set({ ann }); } catch (e) {} draw(); }
+    if (!annLoaded || !chrome.runtime?.id) return;
+    const found = parseAnn(text), entries = Object.entries(found);
+    if (!entries.length) return;
+    let changed = false;
+    const now = Date.now();
+    for (const [name, value] of entries) {
+      const previous = ann[name], t = announcementTime(value.clock, now);
+      const sameLocation = previous?.map === value.map && previous.full === value.full && previous.spot === value.spot;
+      // A chat line can remain visible across scans long after its original announcement.
+      if (sameLocation && (!value.clock || (value.clock === previous.clock && t === previous.t))) continue;
+      if (previous?.clock && value.clock && t < previous.t) continue;
+      ann[name] = { ...value, t };
+      changed = true;
+    }
+    if (changed) {
+      for (const name of Object.keys(ann)) {
+        if (!Object.hasOwn(found, name) && now - ann[name].t > 3600000) delete ann[name];
+      }
+      try { chrome.storage.local.set({ ann }); } catch (e) {}
+      draw();
+    }
   }
   const t0 = Date.now(), seenA = new Set();
   function anchors(text) {
@@ -100,7 +135,7 @@
         for (const n of m.addedNodes) { if (host.contains(n)) continue; const t = n.textContent || ''; if (t.length < 600) tx += t.replace(/(ระบบ)/g, '\n$1') + '\n'; }
         if (m.type === 'characterData' && m.target.parentElement && !host.contains(m.target)) tx += (m.target.parentElement.textContent || '') + '\n';
       }
-      if (tx.includes('กำลังเดินอยู่แถว') || tx.includes('มีคนเห็น') || tx.includes('จะเกิดที่') || tx.includes('ล้ม') || tx.includes('หลุดออกจากร่าง') || tx.includes('กลับมาอีกใน')) { anchors(tx); if (tx.includes('·')) learn(tx); }
+      if (tx.includes('กำลังเดินอยู่แถว') || tx.includes('มีคนเห็น') || tx.includes('จะเกิดที่') || tx.includes('ล้ม') || tx.includes('หลุดออกจากร่าง') || tx.includes('กลับมาอีกใน')) { anchors(tx); learn(tx); }
     }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   } catch (e) {}
   function excluded(el) {
@@ -169,21 +204,8 @@
       const r = findRect(norm(rname), true, scope);
       if (r) box(r, 'r', '① ' + rname);
     }
-    // แมพที่บอสเกิดจริง: อ่านจากประกาศในแชท (บรรทัดบอส "กำลังเดินอยู่แถว" แล้วบรรทัดถัดไป "แมพ · เหมาะกับ")
-    function announced(n) {
-      if (!n) return '';
-      const base = norm(n.split(/[·›]/)[0]).replace(/^(ปีศาจ|บอส)\s*/, '');
-      const first = base.split(' ')[0];
-      let best = null;
-      for (const k of Object.keys(ann)) {
-        if (k === base || k.includes(base) || base.includes(k) || (first.length >= 3 && k.includes(first))) {
-          if (Date.now() - ann[k].t < 1800000 && (!best || ann[k].t > best.t)) best = ann[k];
-        }
-      }
-      if (best) return best.map;
-      return '';
-    }
-    const am = vp ? announced(target.n) : '';
+    const announcement = vp ? Announcements.latest(ann, target.n) : null;
+    const am = announcement?.map || '';
     const tmaps = [am, target.map].filter(Boolean);   // ชื่อจากประกาศก่อน, ไม่เจอช่องค่อยลองทางเข้า/แมพจากตาราง
     if (tmaps.length) {
       const strip = x => norm(x.replace(/ชั้น\s*\S+/g, ''));
@@ -195,15 +217,18 @@
       // ช่องแมพในหน้าต่างแผนที่ = button.mw-pin[title=ชื่อแมพ] (อ่านอย่างเดียว วาดวงทับ)
       const pins = [...document.querySelectorAll('.mw-pin[title]')].map(el => ({ el, t: norm(el.getAttribute('title') || '') }));
       const vis = el => { const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth; };
-      let hit = null, hc = '';
-      for (const c of cands) {
-        const m = pins.find(p => p.t === c && vis(p.el)) || pins.find(p => p.t && (p.t.includes(c) || c.includes(p.t)) && p.t.length >= 3 && vis(p.el));
-        if (m) { hit = m.el; hc = c; break; }
+      const announcedPin = announcement && pins.find(p => vis(p.el) && Announcements.matchesMap(announcement, p.t));
+      let hit = announcedPin?.el || null, hc = am;
+      if (!hit) {
+        for (const c of cands) {
+          const m = pins.find(p => p.t === c && vis(p.el)) || pins.find(p => p.t && (p.t.includes(c) || c.includes(p.t)) && p.t.length >= 3 && vis(p.el));
+          if (m) { hit = m.el; hc = c; break; }
+        }
       }
       const dbg = document.createElement('div'); dbg.className = 'l'; dbg.style.cssText = 'left:8px;bottom:8px;top:auto;font-size:11px;background:#222;color:#fff;max-width:60vw';
       dbg.textContent = 'ช่วยดีบัก ② บอส=' + (target.n || '-') + ' | ประกาศ=' + (am || 'ไม่พบ') + ' | ช่องทั้งหมด=' + pins.length + ' | เจอ=' + (hit ? hit.getAttribute('title') : 'ไม่เจอ') + ' | ตัวอย่าง=' + pins.slice(0, 4).map(p => p.t).join(',');
       layer.append(dbg);
-      if (hit && hit.classList.contains('here')) {  // ถึงแมพที่หมายแล้ว: เลิกวงและเลิกจับ
+      if (hit?.classList.contains('here') && (!announcement || hit === announcedPin?.el)) {
         try { chrome.storage.local.remove('target'); } catch (e) {}
         target = null;
         return;

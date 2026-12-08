@@ -32,6 +32,7 @@ body[data-tab=farm] .tb{display:none!important}
   <div class="row">
     <input id="name" placeholder="ชื่อตัวละคร (ใช้ติ๊กอัตโนมัติ)" size="16">
     <select id="reg"><option value="">ทุกภูมิภาค</option></select>
+    <select id="el" aria-label="ธาตุ"><option value="">ทุกธาตุ</option></select>
     <select id="flt"><option value="">ทั้งหมด</option><option value="todo">ยังไม่ล่า</option><option value="fav">★ ที่ชอบ</option></select>
     <input id="q" placeholder="🔍 ค้นหาชื่อบอส" size="14">
     <button id="reset">ล้างติ๊ก</button>
@@ -50,5 +51,5 @@ body[data-tab=farm] .tb{display:none!important}
 <details class="tf"><summary>จับข้อมูลที่เกมส่งมา (WebSocket, อ่านอย่างเดียว)</summary><div class="row"><button id="wsBtn">จับข้อมูลเกม 20 วินาที</button><button id="wsCopy">คัดลอกผล</button></div><div id="wsInfo" style="font-size:12px;color:#9ab">กดตอนบอทกำลังฟาม รอ 20 วิ แล้วคัดลอกมาแปะในแชต (ดูก่อนแปะ: ผลอาจมีชื่อตัวละคร ไม่มีโทเคนล็อกอิน)</div><textarea id="wsOut" rows="6" style="width:96%;font-size:10px"></textarea></details>
 <details class="tf"><summary>สแกนหน้าเกม (ใช้ออกแบบแท็บฟาม)</summary><div class="row"><button id="probeBtn">สแกนหน้าเกม</button><button id="probeCopy">คัดลอกผล</button></div><div id="probeInfo" style="font-size:12px;color:#9ab">กดสแกนตอนอยู่หน้าเกมที่กำลังฟาม แล้วกดคัดลอกผลไปแปะในแชต</div><textarea id="probeOut" rows="6" style="width:96%;font-size:10px"></textarea></details>
 <details class="tb"><summary>โหมดตรวจสอบ (หน้าเกมอ่านได้ไหม)</summary><div id="diag">ยังไม่มีข้อมูลจากหน้าเกม</div><pre id="sample"></pre></details>
-<script src="tabs.js"></script><script src="bosses.js"></script><script src="tick_rule.js"></script><script src="panel.js"></script>
+<script src="tabs.js"></script><script src="bosses.js"></script><script src="tick_rule.js"></script><script src="announcements.js"></script><script src="panel.js"></script>
 </body></html>

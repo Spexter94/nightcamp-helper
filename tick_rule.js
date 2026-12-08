@@ -1,9 +1,8 @@
 const TickRule = (() => {
   const MINUTE_MS = 60000;
-  const ROUND_MS = 30 * MINUTE_MS;
   const FALLBACK_MS = 130 * MINUTE_MS;
 
-  const roundStart = (at, sec) => at + sec * 1000 - ROUND_MS;
+  const offKey = key => 'tickOff:' + key;
 
   function expiry(state, key) {
     const markedAt = state.h?.[key];
@@ -18,16 +17,27 @@ const TickRule = (() => {
       : now + FALLBACK_MS;
   }
 
-  function hasNewRound(markedAt, live, now) {
-    if (!markedAt || !live?.active || live.at <= markedAt || !Number.isFinite(live.sec)) return false;
-    // Chat countdowns can provide an expiry, but only the boss table can confirm a new round.
-    if (live.st === 'กำลังเกิด (ประกาศ)') return false;
-    return live.at + live.sec * 1000 > now && roundStart(live.at, live.sec) > markedAt;
+  function cooldownEvidence(live) {
+    let expectedAt = null;
+    if (Number.isFinite(live.abs) && live.abs >= live.at) expectedAt = live.abs;
+    else if (Number.isFinite(live.sec) && live.sec >= 0) expectedAt = live.at + live.sec * 1000;
+    return { at: live.at, expectedAt };
+  }
+
+  function hasNewRound(markedAt, off, live) {
+    // Older versions stored only an observation time; wait for fresh cooldown evidence.
+    if (!markedAt || !(off?.at > markedAt) || live?.source !== 'table' ||
+        live.active !== true || !(live.at > off.at)) return false;
+    const earliest = Number.isFinite(off.expectedAt)
+      ? off.expectedAt - 3 * MINUTE_MS
+      : off.at + 10 * MINUTE_MS;
+    return live.at >= earliest;
   }
 
   function isDone(state, key, now) {
-    return expiry(state, key) > now && !hasNewRound(state.h[key], state.live?.[key], now);
+    return expiry(state, key) > now &&
+      !hasNewRound(state.h[key], state[offKey(key)], state.live?.[key]);
   }
 
-  return { expiry, newExpiry, roundStart, hasNewRound, isDone };
+  return { expiry, newExpiry, offKey, cooldownEvidence, hasNewRound, isDone };
 })();
